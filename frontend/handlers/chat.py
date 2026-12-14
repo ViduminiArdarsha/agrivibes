@@ -6,6 +6,8 @@ then runs `answer`, which waits for the backend (up to two minutes) and fills th
 
 import json
 import logging
+import re
+from hashlib import sha256
 
 import gradio as gr
 
@@ -39,11 +41,21 @@ def suggest(turns: list[Turn], event: gr.SelectData):
     return ask(event.value["text"], turns)
 
 
-def answer(question: str, thread_id: str | None, turns: list[Turn]):
+def browser_user(token: str) -> str:
+    """Never pass a browser-supplied string through as a farmer ID or URL path."""
+    if not re.fullmatch("[a-f0-9]{32}", token or ""):
+        raise gr.Error("Browser storage is unavailable. Reload the page to start a farmer session.")
+    return "browser-" + sha256(token.encode()).hexdigest()
+
+
+def answer(question: str, thread_id: str | None, turns: list[Turn], token: str | None = None):
     """Sends the question to POST /chat and fills the chat, the header and the sidebar."""
     thread_id = thread_id or None  # the hidden textbox holds "" for a new conversation
     try:
-        reply = client.agrivibe.chat(question, thread_id)
+        if settings.BACKEND_MODE == "lesson2" and token is not None:
+            reply = client.agrivibe.chat(question, thread_id, user_id=browser_user(token))
+        else:
+            reply = client.agrivibe.chat(question, thread_id)
     except ConversationNotFound as error:
         log_turn(thread_id=thread_id, status="not_found")
         return messages.chat_messages([], failed=(question, str(error))), None, [], header_for([]), thread_list(None)
@@ -53,7 +65,7 @@ def answer(question: str, thread_id: str | None, turns: list[Turn]):
 
     log_turn(
         thread_id=reply.thread_id,
-        status="ok",
+        status="ok" if reply.status == "answered" else reply.status,
         seconds=reply.seconds,
         field_id=reply.field_id,
         tools_called=reply.tools_called,

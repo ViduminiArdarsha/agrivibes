@@ -47,6 +47,7 @@ class Turn(BaseModel):
 
     message: str
     answer: str
+    status: str = "answered"
     tools_called: list[str]
     requirements: dict[str, str] | None = None
     findings: dict[str, Finding] = {}
