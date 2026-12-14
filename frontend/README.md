@@ -22,10 +22,10 @@ Learning from this repo? The review pack for AIE 3.0 Level 6 Lesson 5 is in [`do
 ### Session 2 backend compatibility
 
 The Session 2 backend requires `user_id` in `POST /chat` and has no saved-conversation endpoints.
-Use `AGRIVIBE_BACKEND_MODE=lesson2` with that backend. It sends the configured demo identity
-(`AGRIVIBE_LESSON2_USER_ID`, default `farmer-001`), keeps the active thread for follow-up messages,
-and hides saved-conversation controls. Reloading the page starts a fresh conversation. This is
-a classroom identity, not authentication. The Dockerfile on this classroom branch defaults to
+Use `AGRIVIBE_BACKEND_MODE=lesson2` with that backend. Gradio derives a farmer ID from a random
+browser-local token and keeps the active thread for clarification replies. Reloading starts a fresh
+conversation. New chats can reuse the saved field until the backend restarts. People sharing a browser
+profile share this demo identity. The Dockerfile on this classroom branch defaults to
 this mode; the usual local-development default is `fullstack`, with identity decided by the backend.
 
 For a local frontend against the Lesson 2 backend:
