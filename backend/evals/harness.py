@@ -42,6 +42,9 @@ class Item:
     must_not: list[str] = field(default_factory=list)
     must_not_call: list[str] = field(default_factory=list)
     tags: list[str] = field(default_factory=list)
+    setup: list[str] = field(default_factory=list)
+    new_thread: bool = False
+    status: str | None = None
 
 
 def load_items(subset: str) -> list[Item]:
