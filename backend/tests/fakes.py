@@ -70,6 +70,7 @@ FAKE_FIELDSAT_INSTRUCTIONS = "Call list_fields to find a field ID."
 
 # The fields FieldSat's demo mode knows, including its verification fields (Lesson 3 added INJECT).
 FIELDS = {
+    "SL-PADDY-KALA-WEWA": "Mahaweli System H / Kala Wewa Basin",
     "SL-PADDY-MINNERIYA": "Minneriya Paddy Fields",
     "SL-PADDY-POOR": "Poor-quality verification field",
     "SL-PADDY-SAT-FAIL": "Satellite-failure verification field",

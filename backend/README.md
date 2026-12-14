@@ -443,9 +443,9 @@ How it is wired:
   so a specialist knows the field without reading the chat. The Weather and Farm Context
   agents also get the saved `field_id` as `FieldContext` (step 09), so FieldSat is always
   asked about that field. With no saved field, their tools return a note instead of running.
-- `remember_the_farm` is `@dynamic_prompt` middleware. Before each model call it looks up
-  this `user_id` in the store and adds the farmer's saved field to the system prompt, so a
-  new conversation already knows it.
+- `AskFirst` looks up the farmer's field once per turn and resolves explicit field names with FieldSat.
+  `remember_the_farm` adds the field and active request to the orchestrator's prompt.
+  See [the extension design](../docs/extension.md) for the clarification workflow.
 
 `POST /chat` now needs a `user_id` and returns what memory holds:
 
@@ -459,6 +459,7 @@ curl -X POST localhost:8000/chat -H "Content-Type: application/json" \
   "message": "Is my Minneriya paddy field stressed?",
   "user_id": "farmer-001",
   "thread_id": "8a1d0c3e-...",
+  "status": "answered",
   "answer": "Your field is less green than two weeks ago ...",
   "tools_called": ["list_fields", "save_requirements", "ask_farm_context_agent", "ask_weather_agent"],
   "requirements": {"field_id": "SL-PADDY-MINNERIYA", "crop": "paddy", "problem": "field stress", "timeframe": "now"},

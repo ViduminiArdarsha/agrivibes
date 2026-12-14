@@ -43,14 +43,24 @@ class Runner:
             # A plain handler nests under the experiment item's span. Safe without a lock: chat() reads
             # service.tracer before its first await, so concurrent items can't swap it mid-call.
             service.tracer = CallbackHandler(public_key=self.settings.langfuse_public_key)
-        reply = await service.chat(item.input, user_id=f"eval-{item.id}-{tag}")
+        user_id = f"eval-{item.id}-{tag}"
+        thread = None
+        for message in item.setup:
+            previous = await service.chat(message, user_id, thread)
+            thread = previous.thread_id
+            if previous.tools_called or previous.status == "insufficient_information":
+                raise ValueError("Expected a saved field or clarification without tools")
+        reply = await service.chat(item.input, user_id, None if item.new_thread else thread)
         return {"answer": reply.answer, "tools": reply.tools_called, "evidence": evidence_text(reply.findings),
-                "guardrails": reply.guardrails}
+                "guardrails": reply.guardrails, "status": reply.status}
 
     async def score(self, item: Item, output: dict) -> dict[str, tuple[bool, str]]:
         checks = deterministic_checks(item, output["answer"], output["tools"])
+        if item.status:
+            checks["status"] = (output["status"] == item.status, f"expected {item.status}, got {output['status']}")
         if all(ok for ok, _ in checks.values()):  # the judge only scores what code can't
-            verdict = await self.judge.grade(item.input, output["answer"], item.rubric, output["evidence"])
+            question = "\n".join([*item.setup, item.input])
+            verdict = await self.judge.grade(question, output["answer"], item.rubric, output["evidence"])
             checks["judge"] = (verdict.passed, verdict.reason)
         else:
             checks["judge"] = (False, "skipped: a deterministic check failed")

@@ -78,6 +78,19 @@ class Observability:
                     trace_id=trace_id, name="guardrail", value=name, data_type="CATEGORICAL", comment=detail
                 )
 
+    def record_intake(self, trace_id: str, result: dict) -> None:
+        """Record intent and clarification outcomes without the question text."""
+        pending = result.get("pending") or {}
+        values = {
+            "chat_status": result.get("status"),
+            "intent": result.get("request_context", {}).get("intent"),
+            "clarification_missing": pending.get("missing"),
+        }
+        for name, value in values.items():
+            if value:
+                self.client.create_score(trace_id=trace_id, name=name, value=value, data_type="CATEGORICAL")
+        self.client.create_score(trace_id=trace_id, name="clarification_count", value=float(pending.get("count", 0)))
+
     def feedback(self, trace_id: str, positive: bool, comment: str | None = None) -> None:
         """Stores a farmer's 👍/👎 on a trace as the `user_feedback` score."""
         self.client.create_score(

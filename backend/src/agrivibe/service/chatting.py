@@ -1,3 +1,4 @@
+import asyncio
 from uuid import uuid4
 
 from langchain_core.callbacks import BaseCallbackHandler
@@ -45,6 +46,11 @@ class ChatService:
         self.tracer = tracer
         self.observability = observability
         self.tags = tags or []
+        self.owners: dict[str, str] = {}
+        self.locks = [asyncio.Lock() for _ in range(64)]
+
+    def _lock(self, user_id: str) -> asyncio.Lock:
+        return self.locks[hash(user_id) % len(self.locks)]
 
     async def chat(self, message: str, user_id: str, thread_id: str | None = None) -> ChatResponse:
         """Sends one message to the orchestrator and returns its reply.
@@ -58,27 +64,40 @@ class ChatService:
             The reply, the tools the orchestrator called for it, and the saved requirements
             and findings.
         """
-        thread_id = thread_id or str(uuid4())
+        async with self._lock(user_id):
+            thread_id = thread_id or str(uuid4())
+            if self.owners.setdefault(thread_id, user_id) != user_id:
+                raise UnknownThread
+            return await self._turn(message, user_id, thread_id)
+
+    async def _turn(self, message: str, user_id: str, thread_id: str) -> ChatResponse:
         trace_id, tracer = None, self.tracer
         if self.observability is not None:
             trace_id, tracer = self.observability.new_trace()
         events = start_recording()  # guardrails and tool errors append here during the run
         result = await self.orchestrator.ainvoke(
             # The empty findings clear the last question's evidence (see merge_findings).
-            {"messages": [{"role": "user", "content": message}], "findings": {}},
+            {"messages": [{"role": "user", "content": message}], "findings": {},
+             "status": "answered", "request_context": {}},
             run_config("chat", thread_id, tracer, user_id, self.tags),
             context=FarmerContext(user_id=user_id),
         )
         if self.observability is not None and trace_id is not None:
             self.observability.record_events(trace_id, events)
+            self.observability.record_intake(trace_id, result)
         return ChatResponse(
             message=message,
             user_id=user_id,
             thread_id=thread_id,
             answer=result["messages"][-1].text,
+            status=result.get("status", "answered"),
             tools_called=tools_called(current_turn(result["messages"])),
             requirements=result.get("requirements"),
             findings=result.get("findings") or {},
             trace_id=trace_id,
             guardrails=sorted({name for name, _ in events}),
         )
+
+
+class UnknownThread(Exception):
+    """The supplied conversation is not available to this farmer."""

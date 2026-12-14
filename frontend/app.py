@@ -46,10 +46,24 @@ def write_url(method: str) -> str:
 # Back and Forward change the URL without telling Gradio, so reload: on_load reads the URL again.
 RELOAD_ON_BACK = "() => { window.addEventListener('popstate', () => location.reload()); }"
 
+# A random browser-local identity survives a server restart and is shared by new chats.
+FARMER_TOKEN = """() => {
+    const key = 'agrivibe.farmer';
+    let token = localStorage.getItem(key);
+    if (!token) {
+        token = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+            byte => byte.toString(16).padStart(2, '0')).join('');
+        localStorage.setItem(key, token);
+    }
+    return token;
+}"""
+
 with gr.Blocks(title="AgriVibe", fill_height=True) as demo:
     # The open conversation's id. The URL is its source of truth; this copy is a hidden Textbox,
     # not gr.State, because gr.State never reaches the browser, and the JS below needs to read it.
     thread_id = gr.Textbox(visible=False)
+    token = gr.Textbox(visible=False, value="")
+    demo.load(None, outputs=token, js=FARMER_TOKEN)
     turns = gr.State([])  # the open conversation's turns
     question = gr.State("")  # the question being answered, kept while the textbox is cleared
 
@@ -62,10 +76,11 @@ with gr.Blocks(title="AgriVibe", fill_height=True) as demo:
         )
         delete = gr.Button("Delete conversation", variant="stop", size="sm", visible=settings.BACKEND_MODE != "lesson2")
         gr.Markdown(
-            "Lesson 2: chat history stays in this page until you reload. Backend memory is lost on task replacement.",
+            "This browser shares your field across chats until the backend restarts.",
             visible=settings.BACKEND_MODE == "lesson2",
         )
-        gr.Markdown(page.farmer(settings.FARMER_NAME, settings.FARMER_ID), elem_classes="app-farmer")
+        gr.Markdown(page.farmer(settings.FARMER_NAME, settings.FARMER_ID), elem_classes="app-farmer",
+                    visible=settings.BACKEND_MODE != "lesson2")
 
     with gr.Column(scale=1, elem_classes="app-main"):  # the chat column, centred at a readable width
         top = gr.Markdown(page.header(None, None, None), elem_classes="app-header")
@@ -92,7 +107,7 @@ with gr.Blocks(title="AgriVibe", fill_height=True) as demo:
     conversation = [chat, thread_id, turns, top, threads]
     answer_event = {
         "fn": chat_handlers.answer,
-        "inputs": [question, thread_id, turns],
+        "inputs": [question, thread_id, turns, token],
         "outputs": conversation,
         "concurrency_limit": 10,  # Gradio's default is 1: a second tab would wait for the first one's answer
         "show_progress": "hidden",  # the pending thought in the chat already shows the progress

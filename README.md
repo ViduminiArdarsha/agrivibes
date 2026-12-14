@@ -1,5 +1,14 @@
 # AgriVibe
 
+This branch implements **Case 5 – Ask First**.
+See the [design](docs/extension.md) and [evaluation report](docs/evaluation.md).
+
+Try “Should I spray?” in a new farmer session. Reply “Minneriya”, then “Leaf blast” in the same chat.
+The first two answers each ask one question. Specialist calls start after the problem is known.
+
+Chats and saved fields are held in memory. A backend restart clears them.
+The stack runs the frontend, backend and FieldSat. No database setup is required.
+
 ## Requirements
 
 - Python 3.12 and [uv](https://docs.astral.sh/uv/)

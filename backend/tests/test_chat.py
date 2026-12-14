@@ -1,6 +1,9 @@
 import asyncio
+import json
+import re
 
 from langchain_core.messages import AIMessage
+from langchain_core.runnables import RunnableLambda
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.store.memory import InMemoryStore
 
@@ -8,6 +11,7 @@ from agrivibe.agents.advisory import build_advisory_agent
 from agrivibe.agents.farm_context import build_farm_context_agent
 from agrivibe.agents.fieldoracle import build_fieldoracle_agent
 from agrivibe.agents.orchestrator import build_orchestrator
+from agrivibe.agents.orchestrator.schemas import Intake
 from agrivibe.agents.weather import build_weather_agent
 from agrivibe.core.guardrails import advisory_guardrails, orchestrator_guardrails, specialist_guardrails
 from agrivibe.dependencies import get_chat_service
@@ -27,7 +31,14 @@ def calls(*tool_calls):
     )
 
 
-def use_orchestrator(vector_store, settings=None, moderate=None, **replies):
+def scripted_intake(messages):
+    """Baseline scripts exercise routing themselves. Recognise explicit field ownership for memory tests."""
+    message = json.loads(messages[-1][1])["latest"]
+    field = re.search(r"my (\w+) field", message, re.IGNORECASE)
+    return Intake(intent="other", field=field[1] if field else None, own_field=bool(field), problem=None)
+
+
+def use_orchestrator(vector_store, settings=None, moderate=None, extractor=None, store=None, **replies):
     """Builds the real agents, each with a scripted model, and puts them behind POST /chat.
 
     Pass `settings` to add the guardrails those settings ask for (Lesson 3), and `moderate`
@@ -48,7 +59,8 @@ def use_orchestrator(vector_store, settings=None, moderate=None, **replies):
         build_fieldoracle_agent(models["knowledge"], vector_store),
         build_advisory_agent(models["advisory"], advisory_guardrails(settings) if settings else []),
         checkpointer=InMemorySaver(),
-        store=InMemoryStore(),
+        store=store if store is not None else InMemoryStore(),
+        extractor=extractor or RunnableLambda(scripted_intake),
         guardrails=orchestrator_guardrails(settings, moderate) if settings else [],
     )
     service = ChatService(agent)
