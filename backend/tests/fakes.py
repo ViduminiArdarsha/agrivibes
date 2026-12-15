@@ -9,7 +9,7 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.vectorstores import InMemoryVectorStore
 from pydantic import Field
 
-from agrivibe.core.mcp import FieldSat, load_fieldsat
+from agrivibe.core.mcp import FieldSat, load_fieldsat, load_market
 
 
 class FakeVectorStore(InMemoryVectorStore):
@@ -41,7 +41,10 @@ class ScriptedChatModel(BaseChatModel):
     def _llm_type(self) -> str:
         return "scripted"
 
+    bound_names: list[str] = Field(default_factory=list)
+
     def bind_tools(self, tools, **kwargs):
+        self.bound_names = [getattr(tool, "name", "") for tool in tools]
         return self
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
@@ -164,3 +167,24 @@ def fake_fieldsat() -> FastMCP:
 async def load_fake_fieldsat() -> FieldSat:
     """The fake server's tools and instructions, read by the app's own load_fieldsat."""
     return await load_fieldsat(fake_fieldsat())
+
+
+async def load_fake_market(broken=False):
+    """Reproduce the two MCP contracts without a separate service during evaluations."""
+    server = FastMCP("Simulated market")
+    prices = {"Nadu": [115, 118, 120, 119, 123, 125], "Samba": [130, 132, 135, 138, 140, 142]}
+    source = {"currency": "LKR", "unit": "kg", "simulated": True, "source": "Simulated test dataset"}
+
+    @server.tool
+    def get_market_price(variety: str, week: str) -> dict:
+        if broken:
+            raise ToolError("Market offline")
+        number = {"last week": 5, "this week": 6, "current week": 6}.get(week)
+        number = number or int(week.split()[-1])
+        return dict(**source, variety=variety, week=number, price=prices[variety][number - 1])
+
+    @server.tool
+    def get_guaranteed_price(variety: str) -> dict:
+        return dict(**source, variety=variety, guaranteed_price={"Nadu": 110, "Samba": 120}[variety])
+
+    return await load_market(server)
