@@ -8,14 +8,20 @@ from api.models import Finding, Source
 STEPS = {
     "list_fields": "Looked up your registered fields",
     "save_requirements": "Saved what you need to memory",
+    "ask_market_agent": "Market agent",
     "ask_weather_agent": "Weather agent",
     "ask_farm_context_agent": "Farm context agent",
     "ask_knowledge_agent": "Knowledge agent",
     "ask_advisory_agent": "Advisory agent",
 }
 # Which finding each specialist leaves behind. Advisory leaves none: its work is the answer.
-FINDING_OF = {"ask_weather_agent": "weather", "ask_farm_context_agent": "farm_context", "ask_knowledge_agent": "knowledge"}
-FINDING_TITLES = {"weather": "Weather", "farm_context": "Farm context", "knowledge": "Knowledge"}
+FINDING_OF = {
+    "ask_market_agent": "market",
+    "ask_weather_agent": "weather",
+    "ask_farm_context_agent": "farm_context",
+    "ask_knowledge_agent": "knowledge",
+}
+FINDING_TITLES = {"market": "Market", "weather": "Weather", "farm_context": "Farm context", "knowledge": "Knowledge"}
 
 # A citation the knowledge agent leaves in its text: [cg-06-fertiliser-…-5] or [cg-06-…-5, cg-07-…-2].
 CITATION = re.compile(r"\s*\[([a-z]+-\d+[\w-]*(?:,\s*[a-z]+-\d+[\w-]*)*)\]")
