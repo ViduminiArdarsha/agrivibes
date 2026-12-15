@@ -3,7 +3,7 @@
    Rules on .app-* name our own elem_classes; the rest name Gradio's semantic classes
    (.message.bot, .example), never its generated svelte-* ones. Gradio puts elem_classes on a
    component's outer .block and on its inner element too, so rules that draw a border or padding
-   name the block: .block.app-header. Gradio drops a declaration that spans two lines, so each
+   name the block: .block.app-composer. Gradio drops a declaration that spans two lines, so each
    one stays on a single line. */
 
 footer { display: none !important; }
@@ -11,7 +11,19 @@ footer { display: none !important; }
 /* Sidebar: a faint tint and a hairline edge, mixed from the theme so it works light and dark. */
 .app-sidebar { background: color-mix(in srgb, var(--body-text-color) 3%, var(--body-background-fill)) !important;
   border-right: 1px solid var(--border-color-primary); }
-.app-threads label { width: 100%; }
+.app-brand h1 { display: flex; gap: 10px; align-items: center; margin: 0; font-size: 28px; font-weight: 700; color: #256B2A; }
+.dark .app-brand h1 { color: #81C784; }
+.app-brand img { width: 38px; height: 38px; object-fit: contain; }
+.app-threads { min-width: 0; --block-label-background-fill: transparent; }
+.app-sidebar .form:has(.app-threads), .block.app-threads { background: transparent !important; }
+.block.app-threads { max-height: 55vh; overflow-y: auto; border: 0; }
+.app-threads label { width: 100%; min-width: 0; max-width: 100%; }
+.app-threads label:has(input:checked) { background: var(--checkbox-label-background-fill-selected); }
+.app-sidebar, .app-main { --leaf-focus: #388E3C; }
+.dark .app-sidebar, .dark .app-main { --leaf-focus: #66BB6A; }
+.app-composer button:hover { background: var(--button-primary-background-fill-hover); }
+.app-sidebar button:focus-visible, .app-main button:focus-visible { outline: 2px solid var(--leaf-focus); outline-offset: 2px; }
+@media (max-width: 600px) { .block.app-main { padding-inline: 0.75rem; } }
 .app-threads input[type="radio"] { display: none; }
 .app-threads label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Stretch the sidebar's column to full height, so the farmer's margin-top: auto pins it bottom left. */
@@ -20,12 +32,8 @@ footer { display: none !important; }
 .block.app-farmer { margin-top: auto; padding-top: 0.75rem; border-top: 1px solid var(--border-color-primary); }
 .app-farmer p { font-size: 0.8125rem; }
 
-/* The chat column: one readable width, a header line, the chat, then the message box. */
+/* The chat column: one readable width, the chat, then the message box. */
 .app-main { max-width: 50rem; width: 100%; margin: 0 auto; padding: 0 1.5rem 1rem; }
-.block.app-header { padding: 1rem 0 0.75rem; border-bottom: 1px solid var(--border-color-primary); }
-.app-header p { margin: 0; font-size: 0.8125rem; line-height: 1.5; color: var(--body-text-color-subdued); }
-.app-header strong { font-size: 0.9375rem; font-weight: 600; color: var(--body-text-color); }
-
 /* Messages: AgriVibe's replies sit on the page, the farmer's are a soft pill, copy buttons stay quiet. */
 .app-chat .message.bot { border: 0; box-shadow: none; padding-left: 0; padding-right: 0; }
 .app-chat .message ul { list-style: disc; }
@@ -37,12 +45,12 @@ footer { display: none !important; }
 .app-chat .icon-button-wrapper.top-panel { display: none; }
 .app-chat .placeholder { text-align: center; }
 .app-chat .example { border: 1px solid var(--border-color-primary); }
-.app-chat .example:hover { background: color-mix(in srgb, var(--body-text-color) 4%, transparent); }
+.app-chat .example:hover { background: color-mix(in srgb, var(--leaf-focus) 10%, transparent); }
 
 /* The message box: a rounded card with a solid round send button, as in shadcn's chat template. */
 .block.app-composer { border: 1px solid var(--border-color-primary) !important; border-radius: 1rem !important;
   padding: 0.5rem 0.5rem 0.5rem 0.75rem !important; box-shadow: 0 1px 2px rgb(0 0 0 / 0.05); }
-.block.app-composer:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--body-text-color) 12%, transparent); }
+.block.app-composer:focus-within { border-color: var(--leaf-focus) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--leaf-focus) 15%, transparent); }
 .app-main .form { background: transparent; }  /* Gradio's grey form wrapper, peeking at the card's corners */
 .app-composer textarea { font-size: 0.875rem; }
 .app-composer button { background: var(--button-primary-background-fill); color: var(--button-primary-text-color); }

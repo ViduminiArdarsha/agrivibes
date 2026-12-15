@@ -26,8 +26,8 @@ Learning from this repo? The review pack for AIE 3.0 Level 6 Lesson 5 is in [`do
 
 The Session 2 backend requires `user_id` in `POST /chat` and has no saved-conversation endpoints.
 Use `AGRIVIBE_BACKEND_MODE=lesson2` with that backend. Gradio derives a farmer ID from a random
-browser-local token and keeps the active thread for clarification replies. Reloading starts a fresh
-conversation. New chats can reuse the saved field until the backend restarts. People sharing a browser
+browser-local token. Recent chats and field memory last until the backend restarts. Refreshing a
+thread restores its messages and evidence without replaying them. People sharing a browser
 profile share this demo identity. The Dockerfile on this classroom branch defaults to
 this mode; the usual local-development default is `fullstack`, with identity decided by the backend.
 

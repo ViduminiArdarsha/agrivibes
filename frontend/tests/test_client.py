@@ -126,15 +126,18 @@ def test_lesson2_chat_supplies_demo_identity_and_keeps_the_thread():
     ]
 
 
-def test_lesson2_does_not_call_missing_saved_conversation_routes():
+def test_lesson2_history_uses_browser_identity():
     def handler(request):
-        pytest.fail(f"Unsupported request: {request.method} {request.url.path}")
+        assert request.headers["X-Farmer-ID"] == "browser-test"
+        if request.url.path == "/threads":
+            return httpx.Response(200, json=[SUMMARY])
+        assert request.url.path == "/threads/thread-1"
+        return httpx.Response(200, json={**SUMMARY, "history": [TURN]})
 
-    client = AgriVibeClient(
-        "http://agrivibe.test", transport=httpx.MockTransport(handler), lesson2_user_id="farmer-001",
-    )
-    assert client.list_threads() == []
-    with pytest.raises(ConversationNotFound, match="cannot be reopened"):
-        client.get_thread("old-thread")
+    client = AgriVibeClient("http://agrivibe.test", transport=httpx.MockTransport(handler), lesson2_user_id="demo")
+    assert client.list_threads(user_id="browser-test")[0].thread_id == "thread-1"
+    assert client.get_thread("thread-1", user_id="browser-test").history[0].answer == TURN["answer"]
+    with pytest.raises(BackendUnavailable, match="identity"):
+        client.list_threads()
     with pytest.raises(BackendUnavailable, match="does not support deleting"):
         client.delete_thread("old-thread")

@@ -45,6 +45,17 @@ def test_explicit_id_survives_missing_extraction(client, vector_store, field_id,
     assert response["requirements"] == requirements
 
 
+def test_fertilising_decision_after_field_question(client, vector_store):
+    requirements = {**REQUIREMENTS, "field_id": "SL-PADDY-SAT-FAIL", "problem": "fertilise"}
+    use_orchestrator(
+        vector_store,
+        extractor=script(turn("knowledge", own=False)),
+        orchestrator=[calls(("save_requirements", requirements)), AIMessage(content="Checking field.")],
+    )
+    response = chat(client, "Is SL-PADDY-SAT-FAIL healthy? Should I fertilise it this week?")
+    assert response["requirements"] == requirements
+
+
 def test_unrecognised_explicit_id_does_not_use_saved_field(client, vector_store):
     use_orchestrator(vector_store, extractor=script(
         turn("field_update", "Minneriya"), turn("decision", problem="fertilise"),
@@ -52,6 +63,23 @@ def test_unrecognised_explicit_id_does_not_use_saved_field(client, vector_store)
     chat(client, "My field is Minneriya")
     response = chat(client, "Should I fertilise SL-PADDY-UNKNOWN this week?")
     assert "registered field" in response["answer"]
+
+
+@pytest.mark.parametrize("intent", ["knowledge", "other", "reply"])
+def test_bare_spray_question_requires_clarification_despite_misclassification(client, vector_store, intent):
+    _, models = use_orchestrator(
+        vector_store,
+        extractor=script(turn(intent, problem="spray"), turn("reply", "Minneriya")),
+        orchestrator=[AIMessage(content="Unexpected answer")],
+    )
+    first = chat(client, "Should I spray?")
+    assert first["status"] == "needs_clarification"
+    assert first["answer"] == "Which field is this about?"
+    assert first["tools_called"] == []
+    second = chat(client, "Minneriya", thread_id=first["thread_id"])
+    assert second["status"] == "needs_clarification"
+    assert "problem" in second["answer"]
+    assert all(model.calls == 0 for model in models.values())
 
 
 def test_saved_field_and_thread_isolation(client, vector_store):

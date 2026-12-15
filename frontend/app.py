@@ -20,7 +20,7 @@ import settings
 from contracts import page
 from handlers import chat as chat_handlers
 from handlers import conversations
-from theme.theme import AVATAR, LAUNCH
+from theme.theme import AVATAR, BRAND, LAUNCH
 
 logging.basicConfig(format="%(levelname)s:     %(name)s: %(message)s")
 
@@ -58,32 +58,27 @@ FARMER_TOKEN = """() => {
     return token;
 }"""
 
-with gr.Blocks(title="AgriVibe", fill_height=True) as demo:
+with gr.Blocks(title="AgriVibes", fill_height=True) as demo:
     # The open conversation's id. The URL is its source of truth; this copy is a hidden Textbox,
     # not gr.State, because gr.State never reaches the browser, and the JS below needs to read it.
     thread_id = gr.Textbox(visible=False)
     token = gr.Textbox(visible=False, value="")
-    demo.load(None, outputs=token, js=FARMER_TOKEN)
+    identity_ready = demo.load(None, outputs=token, js=FARMER_TOKEN)
     turns = gr.State([])  # the open conversation's turns
     question = gr.State("")  # the question being answered, kept while the textbox is cleared
 
     with gr.Sidebar(width=280, elem_classes="app-sidebar"):
-        gr.Markdown("### AgriVibe")
-        new = gr.Button("New chat", variant="primary", size="sm")
+        gr.HTML(BRAND, elem_classes="app-brand")
+        new = gr.Button("+ New chat", variant="primary", size="sm")
         threads = gr.Radio(
-            label="Conversations", choices=[], container=False, elem_classes="app-threads",
-            visible=settings.BACKEND_MODE != "lesson2",
+            label="Recent chats", choices=[], container=True, elem_classes="app-threads",
+            visible=False,
         )
         delete = gr.Button("Delete conversation", variant="stop", size="sm", visible=settings.BACKEND_MODE != "lesson2")
-        gr.Markdown(
-            "This browser shares your field across chats until the backend restarts.",
-            visible=settings.BACKEND_MODE == "lesson2",
-        )
         gr.Markdown(page.farmer(settings.FARMER_NAME, settings.FARMER_ID), elem_classes="app-farmer",
                     visible=settings.BACKEND_MODE != "lesson2")
 
     with gr.Column(scale=1, elem_classes="app-main"):  # the chat column, centred at a readable width
-        top = gr.Markdown(page.header(None, None, None), elem_classes="app-header")
         alert = gr.Markdown(visible=False, elem_classes="app-alert")
         chat = gr.Chatbot(
             show_label=False,
@@ -104,7 +99,7 @@ with gr.Blocks(title="AgriVibe", fill_height=True) as demo:
         )
 
     # What every handler that changes the open conversation returns, in this order.
-    conversation = [chat, thread_id, turns, top, threads]
+    conversation = [chat, thread_id, turns, threads]
     answer_event = {
         "fn": chat_handlers.answer,
         "inputs": [question, thread_id, turns, token],
@@ -118,14 +113,14 @@ with gr.Blocks(title="AgriVibe", fill_height=True) as demo:
     quiet = {"show_progress": "hidden"}
 
     # Opening the page settles the URL in place (a deleted thread drops out), adding no history.
-    demo.load(conversations.on_load, outputs=[alert, *conversation], **quiet).then(None, thread_id, js=write_url("replaceState"))
+    identity_ready.then(conversations.on_load, inputs=token, outputs=[alert, *conversation], **quiet).then(None, thread_id, js=write_url("replaceState"))
     # Every later change of conversation is a new history entry, so Back returns to it.
     thread_id.change(None, thread_id, js=write_url("pushState"))
     box.submit(chat_handlers.ask, [box, turns], [box, chat, question], queue=False).success(**answer_event)
     chat.example_select(chat_handlers.suggest, turns, [box, chat, question], queue=False).success(**answer_event)
     chat.like(chat_handlers.feedback, turns, None, queue=False)
-    new.click(conversations.fresh, outputs=conversation, queue=False, **quiet)
-    threads.input(conversations.open_thread, threads, conversation, **quiet)
+    new.click(conversations.fresh, inputs=token, outputs=conversation, queue=False, **quiet)
+    threads.input(conversations.open_thread, [threads, token], conversation, **quiet)
     delete.click(
         conversations.delete_thread,
         thread_id,

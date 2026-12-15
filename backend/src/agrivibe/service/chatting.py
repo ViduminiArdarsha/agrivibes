@@ -1,4 +1,5 @@
 import asyncio
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from langchain_core.callbacks import BaseCallbackHandler
@@ -7,7 +8,7 @@ from langchain_core.messages import AIMessage, BaseMessage
 from agrivibe.agents.orchestrator.memory import FarmerContext
 from agrivibe.core.guardrails import start_recording
 from agrivibe.core.tracing import Observability, run_config
-from agrivibe.models.chat import ChatResponse
+from agrivibe.models.chat import ChatResponse, Thread, ThreadSummary
 from agrivibe.service.answering import current_turn
 
 
@@ -47,6 +48,7 @@ class ChatService:
         self.observability = observability
         self.tags = tags or []
         self.owners: dict[str, str] = {}
+        self.history: dict[str, Thread] = {}
         self.locks = [asyncio.Lock() for _ in range(64)]
 
     def _lock(self, user_id: str) -> asyncio.Lock:
@@ -68,7 +70,31 @@ class ChatService:
             thread_id = thread_id or str(uuid4())
             if self.owners.setdefault(thread_id, user_id) != user_id:
                 raise UnknownThread
-            return await self._turn(message, user_id, thread_id)
+            reply = await self._turn(message, user_id, thread_id)
+            now = datetime.now(UTC)
+            if thread_id not in self.history:
+                self.history[thread_id] = Thread(
+                    thread_id=thread_id, title=" ".join(message.split()), updated_at=now, turns=0, history=[]
+                )
+            thread = self.history[thread_id]
+            thread.history.append(reply)
+            thread.turns = len(thread.history)
+            thread.updated_at = now
+            return reply
+
+    def list_threads(self, user_id: str) -> list[ThreadSummary]:
+        """Return only the current farmer's completed conversations, most recent first."""
+        threads = [
+            ThreadSummary.model_validate(thread, from_attributes=True)
+            for key, thread in self.history.items() if self.owners[key] == user_id
+        ]
+        return sorted(threads, key=lambda thread: thread.updated_at, reverse=True)
+
+    def get_thread(self, thread_id: str, user_id: str) -> Thread:
+        """Read the recorded replies without invoking the agent or changing its checkpoint."""
+        if self.owners.get(thread_id) != user_id or thread_id not in self.history:
+            raise UnknownThread
+        return self.history[thread_id]
 
     async def _turn(self, message: str, user_id: str, thread_id: str) -> ChatResponse:
         trace_id, tracer = None, self.tracer

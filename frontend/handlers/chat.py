@@ -6,8 +6,6 @@ then runs `answer`, which waits for the backend (up to two minutes) and fills th
 
 import json
 import logging
-import re
-from hashlib import sha256
 
 import gradio as gr
 
@@ -16,7 +14,7 @@ from api import client
 from api.client import BackendUnavailable, ConversationNotFound
 from api.models import Turn
 from contracts import messages
-from handlers.conversations import header_for, thread_list
+from handlers.conversations import browser_user, thread_list
 
 # One JSON line per chat turn, so a turn can be found and read in the terminal.
 logger = logging.getLogger("agrivibe.ui")
@@ -41,27 +39,20 @@ def suggest(turns: list[Turn], event: gr.SelectData):
     return ask(event.value["text"], turns)
 
 
-def browser_user(token: str) -> str:
-    """Never pass a browser-supplied string through as a farmer ID or URL path."""
-    if not re.fullmatch("[a-f0-9]{32}", token or ""):
-        raise gr.Error("Browser storage is unavailable. Reload the page to start a farmer session.")
-    return "browser-" + sha256(token.encode()).hexdigest()
-
-
 def answer(question: str, thread_id: str | None, turns: list[Turn], token: str | None = None):
-    """Sends the question to POST /chat and fills the chat, the header and the sidebar."""
+    """Sends the question to POST /chat and fills the chat and sidebar."""
     thread_id = thread_id or None  # the hidden textbox holds "" for a new conversation
     try:
-        if settings.BACKEND_MODE == "lesson2" and token is not None:
-            reply = client.agrivibe.chat(question, thread_id, user_id=browser_user(token))
+        if settings.BACKEND_MODE == "lesson2":
+            reply = client.agrivibe.chat(question, thread_id, user_id=browser_user(token or ""))
         else:
             reply = client.agrivibe.chat(question, thread_id)
     except ConversationNotFound as error:
         log_turn(thread_id=thread_id, status="not_found")
-        return messages.chat_messages([], failed=(question, str(error))), None, [], header_for([]), thread_list(None)
+        return messages.chat_messages([], failed=(question, str(error))), None, [], thread_list(None, token)
     except BackendUnavailable as error:
         log_turn(thread_id=thread_id, status="error", error=repr(error.__cause__))
-        return messages.chat_messages(turns, failed=(question, str(error))), thread_id, turns, gr.skip(), gr.skip()
+        return messages.chat_messages(turns, failed=(question, str(error))), thread_id, turns, gr.skip()
 
     log_turn(
         thread_id=reply.thread_id,
@@ -72,7 +63,7 @@ def answer(question: str, thread_id: str | None, turns: list[Turn], token: str |
         specialists={name: "ok" if finding.ok else "no_data" for name, finding in reply.findings.items()},
     )
     turns = turns + [reply]
-    return messages.chat_messages(turns), reply.thread_id, turns, header_for(turns), thread_list(reply.thread_id)
+    return messages.chat_messages(turns), reply.thread_id, turns, thread_list(reply.thread_id, token)
 
 
 def feedback(turns: list[Turn], event: gr.LikeData) -> None:
