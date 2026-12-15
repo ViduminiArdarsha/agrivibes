@@ -14,8 +14,9 @@ footer { display: none !important; }
 .app-brand h1 { display: flex; gap: 10px; align-items: center; margin: 0; font-size: 28px; font-weight: 700; color: #256B2A; }
 .dark .app-brand h1 { color: #81C784; }
 .app-brand img { width: 38px; height: 38px; object-fit: contain; }
-.app-threads { min-width: 0; }
-.block.app-threads { max-height: 55vh; overflow-y: auto; border: 0; background: transparent; }
+.app-threads { min-width: 0; --block-label-background-fill: transparent; }
+.app-sidebar .form:has(.app-threads), .block.app-threads { background: transparent !important; }
+.block.app-threads { max-height: 55vh; overflow-y: auto; border: 0; }
 .app-threads label { width: 100%; min-width: 0; max-width: 100%; }
 .app-threads label:has(input:checked) { background: var(--checkbox-label-background-fill-selected); }
 .app-sidebar, .app-main { --leaf-focus: #388E3C; }
