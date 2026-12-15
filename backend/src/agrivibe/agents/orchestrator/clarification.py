@@ -48,11 +48,19 @@ class AskFirst(AgentMiddleware[AgriVibeState, FarmerContext]):
             logger.warning("Intake unavailable: %s", type(error).__name__)
             return stop("I couldn't understand the request reliably. Please try again.")
 
+        # A bare spray question proposes an action but supplies neither a
+        # field nor a crop problem. Keep the clarification count on repeats.
+        if re.fullmatch(r"\s*(?:should|can)\s+(?:i|we)\s+spray\s*[?.!]*\s*", message, re.IGNORECASE):
+            intake = Intake(
+                intent="reply" if pending.get("intent") == "decision" else "decision",
+                field=None, own_field=False, problem=None,
+            )
+
         continuing = bool(pending) and intake.intent == "reply"
         previous = pending if continuing else {}
         intent = previous.get("intent", intake.intent)
         # A direct action question is a decision even when it mentions timing.
-        task = re.match(r"\s*should\s+(?:i|we)\s+(fertili[sz]e)\b", message, re.IGNORECASE)
+        task = re.search(r"(?:^|[.?!])\s*should\s+(?:i|we)\s+(fertili[sz]e)\b", message, re.IGNORECASE)
         if task and intent in {"knowledge", "decision", "other", "field_state"}:
             intent = "decision"
         field_name = None if intent == "market_price" else excerpt(intake.field, message)
