@@ -1,5 +1,9 @@
 # AgriVibe backend
 
+For Case 1, start the [Market MCP service](../docs/market.md) before FastAPI.
+The backend discovers its two tools at `MARKET_MCP_URL` (default `http://127.0.0.1:8002/mcp`).
+Market evidence appears in `findings.market`. The optional service can be offline while FieldSat remains required.
+
 The backend behind AgriVibe, an advisory app for farmers in Sri Lanka. It is a FastAPI app
 built across the STEMLink AI Engineer Bootcamp. The code is kept small on purpose, but the
 layout is the one you would use at work.
