@@ -51,7 +51,19 @@ class AskFirst(AgentMiddleware[AgriVibeState, FarmerContext]):
         continuing = bool(pending) and intake.intent == "reply"
         previous = pending if continuing else {}
         intent = previous.get("intent", intake.intent)
+        # A direct action question is a decision even when it mentions timing.
+        task = re.match(r"\s*should\s+(?:i|we)\s+(fertili[sz]e)\b", message, re.IGNORECASE)
+        if task and intent in {"knowledge", "decision", "other", "field_state"}:
+            intent = "decision"
         field_name = None if intent == "market_price" else excerpt(intake.field, message)
+        # Recover a literal FieldSat ID when the extractor omits it. Keep the
+        # registry lookup below authoritative, even if a saved field exists.
+        if not field_name and intent in {"decision", "field_state", "sell_decision", "field_update"}:
+            ids = set(re.findall(r"(?<![\w-])sl-paddy-[a-z0-9]+(?:-[a-z0-9]+)*(?![\w-])", message.lower()))
+            if len(ids) > 1:
+                return stop("Please specify one registered field name or ID.")
+            if ids:
+                field_name = ids.pop()
         field = None
         if field_name:
             try:
@@ -77,6 +89,8 @@ class AskFirst(AgentMiddleware[AgriVibeState, FarmerContext]):
 
         field_id = field["id"] if field else previous.get("field_id") or farm.get("field_id")
         problem = excerpt(intake.problem, message) or previous.get("problem")
+        if task and intent == "decision" and not problem:
+            problem = task.group(1)
         if problem and problem.lower().strip(" ?.") in {"spray", "spraying", "should i spray"}:
             problem = None
         request = {

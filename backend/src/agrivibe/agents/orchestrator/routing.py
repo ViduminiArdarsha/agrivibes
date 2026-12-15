@@ -20,6 +20,8 @@ class MarketRoute(AgentMiddleware):
         if intent not in {"market_price", "sell_decision"}:
             # Other requests use the original specialist set.
             tools = [tool for tool in request.tools if getattr(tool, "name", "") != "ask_market_agent"]
+            if intent == "decision" and not state.get("requirements"):
+                return await handler(request.override(tools=tools, tool_choice="save_requirements"))
             if intent == "knowledge":
                 # A place in a guide question does not require a new field workflow.
                 tools = [tool for tool in tools if getattr(tool, "name", "") == "ask_knowledge_agent"]

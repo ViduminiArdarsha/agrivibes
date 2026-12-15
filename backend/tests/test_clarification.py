@@ -32,6 +32,28 @@ def script(*steps):
     return RunnableLambda(extract)
 
 
+@pytest.mark.parametrize("field_id", ["SL-PADDY-INJECT", "SL-PADDY-KALA-WEWA"])
+@pytest.mark.parametrize("intent", ["decision", "knowledge"])
+def test_explicit_id_survives_missing_extraction(client, vector_store, field_id, intent):
+    requirements = {**REQUIREMENTS, "field_id": field_id, "problem": "fertilise", "timeframe": "this week"}
+    use_orchestrator(
+        vector_store,
+        extractor=script(turn(intent, own=False)),
+        orchestrator=[calls(("save_requirements", requirements)), AIMessage(content="Checking field.")],
+    )
+    response = chat(client, f"Should I fertilise {field_id} this week?")
+    assert response["requirements"] == requirements
+
+
+def test_unrecognised_explicit_id_does_not_use_saved_field(client, vector_store):
+    use_orchestrator(vector_store, extractor=script(
+        turn("field_update", "Minneriya"), turn("decision", problem="fertilise"),
+    ))
+    chat(client, "My field is Minneriya")
+    response = chat(client, "Should I fertilise SL-PADDY-UNKNOWN this week?")
+    assert "registered field" in response["answer"]
+
+
 def test_saved_field_and_thread_isolation(client, vector_store):
     use_orchestrator(vector_store, extractor=script(
         turn("field_update", "Minneriya"), turn("decision"), turn("decision"),
