@@ -31,7 +31,8 @@ Use decision for a proposed action, field_state for observations or weather, kno
 rates and timing (including when top dressing is due), field_update for a statement identifying the farmer's
 field alone, other for greetings.
 For combined updates and questions classify the question. Copy exact excerpts from the latest message only.
-field is the requested place name or ID, excluding words like 'my field'. Use only the NEW field after a move.
+field is only the place name or complete registered ID. For "my Minneriya paddy field" extract "Minneriya".
+For "my farm in Kala Wewa" extract "Kala Wewa". Use only the NEW field after a move.
 own_field is true only for the farmer's own stated field or an answer identifying it. A field mentioned in a
 hypothetical, example or third-party question is not theirs.
 problem is the stated symptom, disease, specific treatment or task.

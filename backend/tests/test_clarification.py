@@ -3,6 +3,7 @@
 import asyncio
 import json
 
+import pytest
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
 from langgraph.store.memory import InMemoryStore
@@ -10,9 +11,10 @@ from langgraph.store.memory import InMemoryStore
 from agrivibe.agents.orchestrator.schemas import Intake
 from agrivibe.config import Settings
 from agrivibe.service.chatting import ChatService
-from agrivibe.service.fields import read_farm
+from agrivibe.service.fields import read_farm, resolve_field
 from evals.harness import load_items
 from evals.run_evals import Runner
+from tests.fakes import load_fake_fieldsat
 from tests.test_chat import FIELD_STATE, MINNERIYA, REQUIREMENTS, calls, chat, use_orchestrator
 
 
@@ -85,6 +87,33 @@ def test_question_limit_and_topic_switch(client, vector_store):
     assert chat(client, "Is my field stressed?", thread_id=thread)["status"] == "needs_clarification"
     assert chat(client, "What is urea?", thread_id=thread)["status"] == "answered"
     assert models["orchestrator"].calls == 1
+
+
+@pytest.mark.parametrize("extracted", ["Minneriya", "Minneriya paddy field", "my Minneriya paddy field"])
+def test_minneriya_paddy_field_stress(client, vector_store, extracted):
+    use_orchestrator(vector_store, extractor=script(turn("field_state", extracted)), **FIELD_STATE)
+    reply = chat(client, "Is my Minneriya paddy field stressed?")
+    assert reply["status"] == "answered"
+    assert reply["requirements"]["field_id"] == MINNERIYA
+    assert set(reply["findings"]) == {"farm_context", "weather"}
+
+
+@pytest.mark.parametrize("description, expected", [
+    ("Minneriya Paddy Fields", MINNERIYA),
+    ("my Minneriya farm", MINNERIYA),
+    ("my farm in Kala Wewa", "SL-PADDY-KALA-WEWA"),
+    ("Kala Wewa paddy field", "SL-PADDY-KALA-WEWA"),
+    (MINNERIYA, MINNERIYA),
+    ("my paddy field", None),
+    ("Unknown Valley field", None),
+    ("verification field", None),  # Several catalogue entries share this description.
+])
+def test_registered_field_descriptions(description, expected):
+    async def lookup():
+        return await resolve_field(await load_fake_fieldsat(), description)
+
+    field = asyncio.run(lookup())
+    assert (field["id"] if field else None) == expected
 
 
 def test_unknown_field_stops_before_specialists(client, vector_store):
