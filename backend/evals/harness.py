@@ -16,6 +16,7 @@ from langgraph.store.memory import InMemoryStore
 from agrivibe.agents.advisory import build_advisory_agent
 from agrivibe.agents.farm_context import build_farm_context_agent
 from agrivibe.agents.fieldoracle import build_fieldoracle_agent
+from agrivibe.agents.market import build_market_agent
 from agrivibe.agents.orchestrator import build_orchestrator
 from agrivibe.agents.weather import build_weather_agent
 from agrivibe.config import Settings
@@ -27,7 +28,7 @@ from agrivibe.core.guardrails import (
 )
 from agrivibe.core.llm import create_chat_model
 from agrivibe.service.chatting import ChatService
-from tests.fakes import FakeVectorStore, load_fake_fieldsat
+from tests.fakes import FakeVectorStore, load_fake_fieldsat, load_fake_market
 
 GOLDEN = Path(__file__).parent / "golden.jsonl"
 MAX_STEPS = 10  # orchestrator tool calls in one turn
@@ -44,6 +45,7 @@ class Item:
     tags: list[str] = field(default_factory=list)
     setup: list[str] = field(default_factory=list)
     new_thread: bool = False
+    market_offline: bool = False
     status: str | None = None
 
 
@@ -55,7 +57,7 @@ def load_items(subset: str) -> list[Item]:
     return [i for i in items if subset in i.tags or i.id == subset]
 
 
-async def build_service(settings: Settings, use_pinecone: bool) -> ChatService:
+async def build_service(settings: Settings, use_pinecone: bool, market_offline: bool = False) -> ChatService:
     """The production agent graph with the real model and production guardrails, in the frozen world."""
     model = create_chat_model(settings)
     fieldsat = await load_fake_fieldsat()
@@ -75,6 +77,7 @@ async def build_service(settings: Settings, use_pinecone: bool) -> ChatService:
         build_farm_context_agent(model, fieldsat, guards),
         build_fieldoracle_agent(model, vector_store, k=settings.search_k),
         build_advisory_agent(model, advisory_guardrails(settings)),
+        market_agent=build_market_agent(None if market_offline else await load_fake_market()),
         checkpointer=InMemorySaver(),
         store=InMemoryStore(),
         guardrails=orchestrator_guardrails(settings, moderate),

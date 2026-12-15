@@ -2,11 +2,13 @@
 
 import json
 import logging
+import re
 
 from langchain.agents.middleware import AgentMiddleware, hook_config
 from langchain_core.messages import AIMessage
 from langgraph.runtime import Runtime
 
+from agrivibe.agents.market.prompts import MARKET_PROMPT
 from agrivibe.agents.orchestrator.memory import AgriVibeState, FarmerContext
 from agrivibe.agents.orchestrator.prompts import INTAKE_PROMPT
 from agrivibe.agents.orchestrator.schemas import Intake
@@ -20,9 +22,10 @@ logger = logging.getLogger(__name__)
 class AskFirst(AgentMiddleware[AgriVibeState, FarmerContext]):
     """The model identifies intent. This controller decides when to ask a follow-up."""
 
-    def __init__(self, extractor, fieldsat: FieldSat):
+    def __init__(self, extractor, fieldsat: FieldSat, market_instructions: str = ""):
         self.extractor = extractor
         self.fieldsat = fieldsat
+        self.prompt = INTAKE_PROMPT + MARKET_PROMPT + market_instructions
 
     @hook_config(can_jump_to=["end"])
     async def abefore_agent(self, state: AgriVibeState, runtime: Runtime[FarmerContext]) -> dict:
@@ -36,7 +39,7 @@ class AskFirst(AgentMiddleware[AgriVibeState, FarmerContext]):
 
         try:
             intake: Intake = await self.extractor.ainvoke([
-                ("system", INTAKE_PROMPT),
+                ("system", self.prompt),
                 ("human", json.dumps({"pending": pending, "latest": message})),
             ])
             if intake is None:
@@ -48,7 +51,19 @@ class AskFirst(AgentMiddleware[AgriVibeState, FarmerContext]):
         continuing = bool(pending) and intake.intent == "reply"
         previous = pending if continuing else {}
         intent = previous.get("intent", intake.intent)
-        field_name = excerpt(intake.field, message)
+        # A direct action question is a decision even when it mentions timing.
+        task = re.match(r"\s*should\s+(?:i|we)\s+(fertili[sz]e)\b", message, re.IGNORECASE)
+        if task and intent in {"knowledge", "decision", "other", "field_state"}:
+            intent = "decision"
+        field_name = None if intent == "market_price" else excerpt(intake.field, message)
+        # Recover a literal FieldSat ID when the extractor omits it. Keep the
+        # registry lookup below authoritative, even if a saved field exists.
+        if not field_name and intent in {"decision", "field_state", "sell_decision", "field_update"}:
+            ids = set(re.findall(r"(?<![\w-])sl-paddy-[a-z0-9]+(?:-[a-z0-9]+)*(?![\w-])", message.lower()))
+            if len(ids) > 1:
+                return stop("Please specify one registered field name or ID.")
+            if ids:
+                field_name = ids.pop()
         field = None
         if field_name:
             try:
@@ -74,27 +89,51 @@ class AskFirst(AgentMiddleware[AgriVibeState, FarmerContext]):
 
         field_id = field["id"] if field else previous.get("field_id") or farm.get("field_id")
         problem = excerpt(intake.problem, message) or previous.get("problem")
+        if task and intent == "decision" and not problem:
+            problem = task.group(1)
         if problem and problem.lower().strip(" ?.") in {"spray", "spraying", "should i spray"}:
             problem = None
         request = {
             "intent": intent, "question": previous.get("question", message),
             "field_id": field_id, "problem": problem,
         }
+        if intent in {"market_price", "sell_decision"}:
+            variety = excerpt(intake.variety, message) or previous.get("variety")
+            # A supported name inside a longer variety must not silently become a quote.
+            if re.search(r"\bkeeri[ -]+samba\b", message, re.IGNORECASE):
+                variety = "Keeri Samba"
+            explicit = re.search(r"\b(?:week\s+\d+|(?:this|current|last|next) week)\b", message, re.IGNORECASE)
+            request.update(
+                variety=variety,
+                week=(explicit.group() if explicit else excerpt(intake.week, message)) or previous.get("week"),
+                market_kind=previous.get("market_kind", intake.market_kind),
+                both_varieties=intake.both_varieties or previous.get("both_varieties", False),
+            )
         update["request_context"] = request
-        if field_id != old.get("field_id") or intent in {"field_state", "decision"}:
+        if field_id != old.get("field_id") or intent in {"field_state", "decision", "market_price", "sell_decision"}:
             update["requirements"] = None
 
         missing = None
-        if intent in {"decision", "field_state"} and not field_id:
+        if intent in {"decision", "field_state", "sell_decision"} and not field_id:
             missing = "field"
         elif intent == "decision" and not problem:
             missing = "problem"
+        elif intent == "market_price" and not request["variety"] and not request["both_varieties"]:
+            missing = "variety"
         if missing:
             count = previous.get("count", 0)
             if count >= 2:
-                detail = "a registered field" if missing == "field" else "a specific crop problem"
+                detail = {
+                    "field": "a registered field",
+                    "problem": "a specific crop problem",
+                    "variety": "a rice variety",
+                }[missing]
                 return stop(f"I still need {detail} to advise you. No recommendation was made.")
             update["pending"] = {**request, "missing": missing, "count": count + 1}
-            question = "Which field is this about?" if missing == "field" else "What problem are you seeing in the crop?"
+            question = {
+                "field": "Which field is this about?",
+                "problem": "What problem are you seeing in the crop?",
+                "variety": "Which rice variety are you asking about, Nadu or Samba?",
+            }[missing]
             return stop(question, "needs_clarification")
         return update

@@ -14,6 +14,7 @@ from langchain.tools import BaseTool, ToolRuntime, tool
 from langgraph.types import Command
 
 from agrivibe.agents.fieldsat import FieldContext
+from agrivibe.agents.market.agent import UNAVAILABLE
 from agrivibe.agents.orchestrator.memory import AgriVibeState, FarmerContext, Finding, Requirements
 
 logger = logging.getLogger(__name__)
@@ -75,7 +76,9 @@ def save_requirements(
     })
 
 
-def make_specialist_tools(weather_agent, farm_context_agent, knowledge_agent, advisory_agent) -> list[BaseTool]:
+def make_specialist_tools(
+    weather_agent, farm_context_agent, knowledge_agent, advisory_agent, market_agent=None
+) -> list[BaseTool]:
     """Wraps each specialist agent as a tool for the orchestrator.
 
     The docstrings below are what the orchestrator reads when it decides whom to call.
@@ -87,9 +90,10 @@ def make_specialist_tools(weather_agent, farm_context_agent, knowledge_agent, ad
         farm_context_agent: Built by build_farm_context_agent.
         knowledge_agent: Built by build_fieldoracle_agent, without a checkpointer.
         advisory_agent: Built by build_advisory_agent.
+        market_agent: Optional Market MCP specialist.
 
     Returns:
-        ask_weather_agent, ask_farm_context_agent, ask_knowledge_agent and ask_advisory_agent.
+        ask_weather_agent, ask_farm_context_agent, ask_knowledge_agent, ask_market_agent and ask_advisory_agent.
     """
 
     async def ask_fieldsat_agent(agent, name: str, task: str, runtime: ToolRuntime[FarmerContext, AgriVibeState]):
@@ -161,6 +165,19 @@ def make_specialist_tools(weather_agent, farm_context_agent, knowledge_agent, ad
             finding = failed(error)
         return save_finding("knowledge", finding, runtime)
 
+    @tool(parse_docstring=True)
+    async def ask_market_agent(question: str, runtime: ToolRuntime[FarmerContext, AgriVibeState]) -> Command:
+        """Retrieve simulated weekly and guaranteed rice prices.
+
+        Args:
+            question: The farmer's original market question.
+        """
+        active = runtime.state.get("request_context", {})
+        finding = Finding(summary=UNAVAILABLE, data={})
+        if market_agent is not None:
+            finding = await market_agent.ainvoke({**active, "question": question})
+        return save_finding("market", finding, runtime)
+
     # return_direct: the Advisory Agent's answer is the reply. The orchestrator does not reword it.
     @tool(parse_docstring=True, return_direct=True)
     async def ask_advisory_agent(decision: str, runtime: ToolRuntime[FarmerContext, AgriVibeState]) -> str:
@@ -174,6 +191,8 @@ def make_specialist_tools(weather_agent, farm_context_agent, knowledge_agent, ad
         """
         # The Advisory Agent has no tools: every finding in central memory goes into its message.
         findings = runtime.state.get("findings") or {}
+        if "market" in findings and not findings["market"]["data"]:
+            return findings["market"]["summary"]
         evidence = "\n\n".join(f"{name}:\n{as_text(finding)}" for name, finding in findings.items())
         task = brief(
             f"Decision to make: {decision}\n\nEvidence:\n{evidence or 'None. No specialist was asked.'}",
@@ -186,4 +205,4 @@ def make_specialist_tools(weather_agent, farm_context_agent, knowledge_agent, ad
             logger.exception("%s failed", advisory_agent.name)
             return failed(error)["summary"]
 
-    return [ask_weather_agent, ask_farm_context_agent, ask_knowledge_agent, ask_advisory_agent]
+    return [ask_weather_agent, ask_farm_context_agent, ask_knowledge_agent, ask_market_agent, ask_advisory_agent]

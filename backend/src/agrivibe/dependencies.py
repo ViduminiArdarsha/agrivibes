@@ -18,6 +18,7 @@ from agrivibe.agents.farm_context import build_farm_context_agent
 from agrivibe.agents.farm_context.prompts import SYSTEM_PROMPT as FARM_PROMPT
 from agrivibe.agents.fieldoracle import build_fieldoracle_agent
 from agrivibe.agents.fieldoracle.prompts import SYSTEM_PROMPT as KNOWLEDGE_PROMPT
+from agrivibe.agents.market import build_market_agent
 from agrivibe.agents.orchestrator import build_orchestrator
 from agrivibe.agents.orchestrator.prompts import SYSTEM_PROMPT as ORCHESTRATOR_PROMPT
 from agrivibe.agents.weather import build_weather_agent
@@ -30,7 +31,7 @@ from agrivibe.core.guardrails import (
     specialist_guardrails,
 )
 from agrivibe.core.llm import create_chat_model
-from agrivibe.core.mcp import FieldSat
+from agrivibe.core.mcp import FieldSat, Market
 from agrivibe.core.reranker import Reranker
 from agrivibe.core.tracing import Observability, create_observability, create_tracer, prompt_tracing
 from agrivibe.db.vectorstore import create_vector_store
@@ -96,7 +97,7 @@ def get_answer_service() -> AnswerService:
     return AnswerService(rag_agent, get_tracer())
 
 
-def build_chat_service(settings: Settings, fieldsat: FieldSat) -> ChatService:
+def build_chat_service(settings: Settings, fieldsat: FieldSat, market: Market | None = None) -> ChatService:
     """Builds the specialists and the orchestrator that calls them.
 
     Called once, from the lifespan in main.py: the FieldSat tools are only known after
@@ -104,6 +105,7 @@ def build_chat_service(settings: Settings, fieldsat: FieldSat) -> ChatService:
 
     Args:
         settings: Application settings.
+        market: Optional price tools discovered at startup.
         fieldsat: The tools and instructions loaded from the FieldSat MCP server.
 
     Returns:
@@ -136,6 +138,8 @@ def build_chat_service(settings: Settings, fieldsat: FieldSat) -> ChatService:
         farm_context_agent,
         knowledge_agent,
         advisory_agent,
+        market_agent=build_market_agent(market),
+        market_instructions=market.instructions if market else "",
         checkpointer=InMemorySaver(),
         store=InMemoryStore(),
         guardrails=[*orchestrator_guardrails(

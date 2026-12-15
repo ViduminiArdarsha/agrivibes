@@ -1,5 +1,8 @@
 # AgriVibe UI
 
+Expand **Market agent** in the chat activity to see simulated price evidence or an unavailable-data message.
+See [Case 1 manual checks](../docs/market.md) for the two MCP servers and Lesson 2 startup.
+
 The Gradio frontend for AgriVibe, a multi-agent farm advisor for paddy farmers in Sri Lanka.
 It is a separate repo and a separate process from the backend, and it talks to the backend
 **only over HTTP**: it never imports `agrivibe`. If the UI needs something the API does not

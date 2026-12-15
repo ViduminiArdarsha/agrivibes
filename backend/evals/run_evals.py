@@ -34,11 +34,12 @@ class Runner:
     """Answers and scores golden items, with the agents and judge built once (in the one event loop we use)."""
 
     def __init__(self, service, judge: Judge, settings, langfuse=None):
+        self.offline_service = None
         self.service, self.judge, self.settings, self.langfuse = service, judge, settings, langfuse
 
     async def answer(self, item: Item, tag: str) -> dict:
         """Runs one golden question through AgriVibe. Traced into the current experiment item when on Langfuse."""
-        service = self.service
+        service = self.offline_service if item.market_offline else self.service
         if self.langfuse is not None:
             # A plain handler nests under the experiment item's span. Safe without a lock: chat() reads
             # service.tracer before its first await, so concurrent items can't swap it mid-call.
@@ -168,6 +169,8 @@ async def main(args) -> None:
     langfuse = None if args.no_langfuse else create_langfuse(settings)
     service = await build_service(settings, use_pinecone)
     runner = Runner(service, Judge(settings.judge_model, settings.openai_api_key.get_secret_value()), settings, langfuse)
+    if any(item.market_offline for item in items):
+        runner.offline_service = await build_service(settings, use_pinecone, market_offline=True)
     if langfuse is not None:
         upload_golden(langfuse, items)
     label = args.run_name or datetime.now().strftime("%H%M%S")

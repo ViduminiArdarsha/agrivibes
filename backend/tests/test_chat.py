@@ -38,7 +38,7 @@ def scripted_intake(messages):
     return Intake(intent="other", field=field[1] if field else None, own_field=bool(field), problem=None)
 
 
-def use_orchestrator(vector_store, settings=None, moderate=None, extractor=None, store=None, **replies):
+def use_orchestrator(vector_store, settings=None, moderate=None, extractor=None, store=None, market_agent=None, **replies):
     """Builds the real agents, each with a scripted model, and puts them behind POST /chat.
 
     Pass `settings` to add the guardrails those settings ask for (Lesson 3), and `moderate`
@@ -60,6 +60,7 @@ def use_orchestrator(vector_store, settings=None, moderate=None, extractor=None,
         build_advisory_agent(models["advisory"], advisory_guardrails(settings) if settings else []),
         checkpointer=InMemorySaver(),
         store=store if store is not None else InMemoryStore(),
+        market_agent=market_agent,
         extractor=extractor or RunnableLambda(scripted_intake),
         guardrails=orchestrator_guardrails(settings, moderate) if settings else [],
     )
