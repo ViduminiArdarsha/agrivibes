@@ -30,7 +30,8 @@ class Finding(BaseModel):
     data: dict[str, Any] = Field(
         description=(
             "weather and farm_context: FieldSat's reply as the server sent it, such as rainfall_last_7_days_mm "
-            "or ndvi_change_percentage. knowledge: found and citations. Empty if the specialist or its tool failed."
+            "or ndvi_change_percentage. knowledge: found and citations. market: simulated quotes by variety. "
+            "Empty if the specialist or its tool failed."
         )
     )
 

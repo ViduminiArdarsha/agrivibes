@@ -79,6 +79,7 @@ def text(messages):
 
 @pytest.fixture
 def fake(monkeypatch):
+    # Sidebar tests need fullstack even when a local .env selects lesson2.
     monkeypatch.setattr(conversations.settings, "BACKEND_MODE", "fullstack")
     monkeypatch.setattr(conversations.settings, "FARMER_ID", "frm_7f3a9c2e")
 

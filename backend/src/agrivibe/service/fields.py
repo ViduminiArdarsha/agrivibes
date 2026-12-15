@@ -30,13 +30,26 @@ def normalise(name: str) -> str:
     return " ".join(re.findall(r"\w+", name.casefold()))
 
 
+def location_query(name: str) -> str:
+    """Remove surrounding field descriptions while keeping multi-word locations intact."""
+    query = normalise(name).removeprefix("my ")
+    description = r"(?:paddy )?(?:fields?|farms?)"
+    query = re.sub(rf"^{description} (?:in|at) ", "", query)
+    query = re.sub(rf"(?:^| ){description}$", "", query)
+    return "" if query in {"my", "paddy", "sl"} else query
+
+
 async def resolve_field(fieldsat: FieldSat, name: str) -> dict | None:
     """Accept a registered ID, name or unambiguous location in the FieldSat catalogue."""
     tool, = pick_tools(fieldsat.tools, "list_fields")
     result = await tool.ainvoke({"type": "tool_call", "name": "list_fields", "id": "registry", "args": {}})
     fields = result.artifact["structured_content"]["fields"]
-    query = normalise(name)
-    if not query or query in {"paddy", "field", "fields", "farm", "my field", "sl"}:
+    original = normalise(name)
+    ids = [field for field in fields if original == normalise(field["id"])]
+    if ids:
+        return ids[0] if len(ids) == 1 else None
+    query = location_query(name)
+    if not query:
         return None
     matches = [
         field for field in fields

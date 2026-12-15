@@ -9,6 +9,7 @@ never describe the tools: each tool's description and argument schema come from 
 and the server's instructions are added to the prompt of every agent that uses FieldSat.
 """
 
+import logging
 import warnings
 from dataclasses import dataclass
 from typing import cast
@@ -39,6 +40,30 @@ class FieldSat:
             "The FieldSat server's instructions for its tools (you may have only some of them):\n"
             f"{self.instructions}"
         )
+
+
+@dataclass
+class Market:
+    """Optional price service discovered independently of FieldSat."""
+
+    tools: list[BaseTool]
+    instructions: str
+
+
+async def load_market(url: str | FastMCP) -> Market | None:
+    """A missing market service must not prevent other specialists from starting."""
+    try:
+        async with MCPAdapter(url) as adapter:
+            tools = pick_tools(await adapter.list_tools(), "get_market_price", "get_guaranteed_price")
+            return Market(tools, cast(Client, adapter.client).instructions or "")
+    except Exception as error:  # noqa: BLE001 - optional discovery can fail during transport or schema conversion
+        logging.getLogger(__name__).warning(
+            "Market MCP unavailable (%s). Continuing without prices. "
+            "Check MARKET_MCP_URL and both price tools. To start locally, run "
+            "'uv run market-mcp --transport http --port 8002' in market-mcp, then restart the backend.",
+            type(error).__name__,
+        )
+        return None
 
 
 async def load_fieldsat(url: str | FastMCP) -> FieldSat:

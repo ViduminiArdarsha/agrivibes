@@ -1,0 +1,24 @@
+{
+  "metadata": {
+    "source": "AgriVibe simulated market dataset",
+    "simulated": true,
+    "currency": "LKR",
+    "unit": "kg",
+    "current_week": 6
+  },
+  "guaranteed_prices": {"Nadu": 110, "Samba": 120},
+  "market_prices": [
+    {"variety": "Nadu", "week": 1, "price": 115},
+    {"variety": "Nadu", "week": 2, "price": 118},
+    {"variety": "Nadu", "week": 3, "price": 120},
+    {"variety": "Nadu", "week": 4, "price": 119},
+    {"variety": "Nadu", "week": 5, "price": 123},
+    {"variety": "Nadu", "week": 6, "price": 125},
+    {"variety": "Samba", "week": 1, "price": 130},
+    {"variety": "Samba", "week": 2, "price": 132},
+    {"variety": "Samba", "week": 3, "price": 135},
+    {"variety": "Samba", "week": 4, "price": 138},
+    {"variety": "Samba", "week": 5, "price": 140},
+    {"variety": "Samba", "week": 6, "price": 142}
+  ]
+}

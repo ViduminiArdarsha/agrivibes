@@ -15,7 +15,12 @@ STEPS = {
     "ask_advisory_agent": "Advisory agent",
 }
 # Which finding each specialist leaves behind. Advisory leaves none: its work is the answer.
-FINDING_OF = {"ask_market_agent": "market", "ask_weather_agent": "weather", "ask_farm_context_agent": "farm_context", "ask_knowledge_agent": "knowledge"}
+FINDING_OF = {
+    "ask_market_agent": "market",
+    "ask_weather_agent": "weather",
+    "ask_farm_context_agent": "farm_context",
+    "ask_knowledge_agent": "knowledge",
+}
 FINDING_TITLES = {"market": "Market", "weather": "Weather", "farm_context": "Farm context", "knowledge": "Knowledge"}
 
 # A citation the knowledge agent leaves in its text: [cg-06-fertiliser-…-5] or [cg-06-…-5, cg-07-…-2].

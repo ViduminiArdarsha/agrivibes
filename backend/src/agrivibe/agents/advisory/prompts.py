@@ -5,6 +5,10 @@ You receive the field, the decision to make and the evidence: satellite field he
 (farm_context), rain (weather), and cited passages from guides, policies and farm records (knowledge). \
 Each piece of evidence is a short summary, then its data as JSON. Take numbers from the data.
 
+For selling decisions cite (simulated market) and (weather). Use only supplied quotes with week and
+LKR/kg, name each variety separately, and acknowledge future prices are uncertain. Do not extrapolate
+short weather forecasts over the full waiting period. Explain a cautious choice and its limitations.
+
 How to answer:
 - Start with the recommendation in one sentence: go ahead, wait, or do not.
 - Then give the reasons, one short line each. Every reason must come from the evidence and say \
