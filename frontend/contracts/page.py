@@ -1,19 +1,8 @@
-"""The text around the chat: the header, the greeting, the farmer, the offline alert, the thread list."""
+"""The text around the chat: the greeting, the farmer, the offline alert, the thread list."""
 
 import re
 
 from api.models import ThreadSummary
-
-
-def header(title: str | None, field_id: str | None, online: bool | None) -> str:
-    """The line above the chat: the conversation, the field in memory, and the backend's status."""
-    meta = []
-    if field_id:
-        meta.append(f"Field `{field_id}`")
-    if online is not None:
-        meta.append("Backend online" if online else "Backend offline")
-    heading = f"**{escape_markdown(title)}**" if title else "**New conversation**"
-    return heading + ("  \n" + " · ".join(meta) if meta else "")
 
 
 def greeting(name: str) -> str:

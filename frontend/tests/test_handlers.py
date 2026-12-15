@@ -22,16 +22,16 @@ class FakeClient:
     def is_up(self):
         return self.error is None
 
-    def chat(self, message, thread_id=None):
+    def chat(self, message, thread_id=None, **kwargs):
         self.calls.append(("chat", message, thread_id))
         if self.error:
             raise self.error
         return self.reply
 
-    def list_threads(self):
+    def list_threads(self, **kwargs):
         return self.threads
 
-    def get_thread(self, thread_id):
+    def get_thread(self, thread_id, **kwargs):
         self.calls.append(("get_thread", thread_id))
         if self.thread is None:
             raise ConversationNotFound("That conversation no longer exists. Start a new one.")
@@ -79,6 +79,9 @@ def text(messages):
 
 @pytest.fixture
 def fake(monkeypatch):
+    monkeypatch.setattr(conversations.settings, "BACKEND_MODE", "fullstack")
+    monkeypatch.setattr(conversations.settings, "FARMER_ID", "frm_7f3a9c2e")
+
     def use(**kwargs):
         fake_client = FakeClient(**kwargs)
         monkeypatch.setattr(client, "agrivibe", fake_client)  # handlers look it up when they run
@@ -104,17 +107,16 @@ def test_a_suggestion_is_asked_as_if_typed():
     assert question == "Is it raining?" and messages[0]["content"] == "Is it raining?"
 
 
-def test_answer_fills_the_chat_the_header_and_the_sidebar(fake, caplog):
+def test_answer_fills_the_chat_and_the_sidebar(fake, caplog):
     client = fake(reply=REPLY, threads=[SUMMARY])
 
-    messages, thread_id, turns, header, threads = chat.answer("Should I spray?", None, [])
+    messages, thread_id, turns, threads = chat.answer("Should I spray?", None, [])
 
     assert client.calls == [("chat", "Should I spray?", None)]  # no farmer id is ever sent
     assert thread_id == "thread-1" and turns == [REPLY]
     assert messages[0] == {"role": "user", "content": "Should I spray?"}
     assert any(m["content"] == "Wait. Heavy rain is expected. [1]" for m in messages)  # the citation became [1]
     assert "Used 1 source" in text(messages)
-    assert "Should I spray?" in header and "SL-PADDY-SAT-FAIL" in header
     assert threads.value == "thread-1" and threads.choices[0] == ("Should I spray?", "thread-1")
     assert '"farmer_id": "frm_7f3a9c2e"' in caplog.text
     assert '"specialists": {"weather": "ok", "farm_context": "no_data", "knowledge": "ok"}' in caplog.text
@@ -142,21 +144,20 @@ def test_a_deleted_conversation_starts_fresh(fake):
 def test_opening_a_conversation_restores_it(fake):
     fake(thread=THREAD, threads=[SUMMARY])
 
-    messages, thread_id, turns, header, _ = conversations.open_thread("thread-1")
+    messages, thread_id, turns, _ = conversations.open_thread("thread-1")
 
     assert [m["content"] for m in messages if m["role"] == "user"] == ["Should I spray?", "Thanks"]
     assert messages[-1]["content"] == "You're welcome."
     assert thread_id == "thread-1" and turns == [TURN, FOLLOW_UP]
-    assert "SL-PADDY-SAT-FAIL" in header  # the last field saved, even though the last turn saved none
 
 
 def test_the_url_reopens_its_conversation(fake):
     fake(thread=THREAD, threads=[SUMMARY])
 
-    alert, _, thread_id, turns, header, threads = conversations.on_load(opening("thread-1"))
+    alert, _, thread_id, turns, threads = conversations.on_load(opening("thread-1"))
 
     assert alert.visible is False and thread_id == "thread-1" and len(turns) == 2
-    assert "Backend online" in header and threads.value == "thread-1"
+    assert threads.value == "thread-1"
 
 
 def test_a_url_conversation_that_is_gone_starts_fresh(fake):
@@ -178,9 +179,9 @@ def test_a_plain_url_opens_a_new_conversation(fake):
 def test_an_offline_backend_shows_the_alert_and_keeps_the_url_conversation(fake):
     fake(error=BackendUnavailable("down"))
 
-    alert, _, thread_id, _, header, _ = conversations.on_load(opening("thread-1"))
+    alert, _, thread_id, _, _ = conversations.on_load(opening("thread-1"))
 
-    assert alert.visible is True and "Backend offline" in header
+    assert alert.visible is True and "not reachable" in alert.value
     assert thread_id == "thread-1"  # the URL keeps it, so a reload reopens it once the backend is back
 
 
@@ -204,14 +205,14 @@ def test_the_chat_sanitises_html_from_the_backend():
     assert app.chat.sanitize_html is True
 
 
-def test_lesson2_answer_keeps_the_active_chat_without_a_saved_thread_list(fake, monkeypatch):
+def test_lesson2_answer_updates_recent_chats(fake, monkeypatch):
     monkeypatch.setattr(conversations.settings, "BACKEND_MODE", "lesson2")
-    fake(reply=REPLY)
+    fake(reply=REPLY, threads=[SUMMARY])
 
-    messages, thread_id, turns, _, threads = chat.answer("Should I spray?", None, [])
+    messages, thread_id, turns, threads = chat.answer("Should I spray?", None, [], "a" * 32)
 
     assert messages and thread_id == "thread-1" and turns == [REPLY]
-    assert threads.visible is False and threads.value is None
+    assert threads.visible is True and threads.value == thread_id
 
 
 # 👍/👎 (Lesson 3)
@@ -241,3 +242,33 @@ def test_feedback_on_a_thought_or_an_untraced_reply_sends_nothing(fake):
     chat.feedback(turns, like(0))
 
     assert fake_client.calls == []
+
+
+def test_lesson2_restore_then_stale_url(fake, monkeypatch):
+    monkeypatch.setattr(conversations.settings, "BACKEND_MODE", "lesson2")
+    token = "a" * 32
+    fake(thread=THREAD, threads=[SUMMARY])
+    _, _, selected, turns, threads = conversations.on_load(opening("thread-1"), token)
+    assert selected == threads.value == "thread-1"
+    assert turns == THREAD.history
+    fake()
+    _, _, selected, turns, threads = conversations.on_load(opening("thread-1"), token)
+    assert selected is None and not turns and not threads.visible
+
+
+def test_brand_and_sidebar():
+    assert app.demo.title == "AgriVibes"
+    assert "AgriVibes" in app.BRAND and "data:image/png;base64," in app.BRAND
+    assert app.threads.label == "Recent chats"
+
+
+def test_reopen_market_history_without_replay(fake, monkeypatch):
+    monkeypatch.setattr(conversations.settings, "BACKEND_MODE", "lesson2")
+    summary = "Samba Week 5 LKR 140/kg."
+    turn = Turn(message="Samba price?", answer=summary, tools_called=["ask_market_agent"],
+                findings={"market": Finding(summary=summary, data={"simulated": True})})
+    service = fake(thread=Thread(**SUMMARY.model_dump(), history=[turn]), threads=[SUMMARY])
+    messages, _, _, _ = conversations.open_thread("thread-1", "a" * 32)
+    assert messages[-1]["content"] == summary
+    assert "Market agent" in text(messages)
+    assert service.calls == [("get_thread", "thread-1")]

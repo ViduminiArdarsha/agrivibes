@@ -60,17 +60,20 @@ class AgriVibeClient:
         """Sends the farmer's 👍/👎 on one reply. The backend stores it as a Langfuse score (Lesson 3)."""
         self._call("POST", "/feedback", json={"trace_id": trace_id, "positive": positive})
 
-    def list_threads(self) -> list[ThreadSummary]:
-        """The farmer's conversations, the most recently used first."""
-        if self.lesson2_user_id is not None:
-            return []  # The Session 2 backend has no saved-conversation endpoints.
-        return read(list[ThreadSummary], self._call("GET", "/threads"))
+    def _history_headers(self, user_id: str | None) -> dict[str, str]:
+        if self.lesson2_user_id is None:
+            return {}
+        if not user_id:
+            raise BackendUnavailable("Browser identity is unavailable.")
+        return {"X-Farmer-ID": user_id}
 
-    def get_thread(self, thread_id: str) -> Thread:
+    def list_threads(self, *, user_id: str | None = None) -> list[ThreadSummary]:
+        """The farmer's conversations, most recently used first."""
+        return read(list[ThreadSummary], self._call("GET", "/threads", headers=self._history_headers(user_id)))
+
+    def get_thread(self, thread_id: str, *, user_id: str | None = None) -> Thread:
         """One conversation with every turn and its evidence."""
-        if self.lesson2_user_id is not None:
-            raise ConversationNotFound("Lesson 2 conversations cannot be reopened. Start a new one.")
-        return read(Thread, self._call("GET", f"/threads/{thread_id}"))
+        return read(Thread, self._call("GET", f"/threads/{thread_id}", headers=self._history_headers(user_id)))
 
     def delete_thread(self, thread_id: str) -> None:
         """Deletes one conversation."""

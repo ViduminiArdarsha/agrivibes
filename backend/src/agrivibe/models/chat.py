@@ -1,5 +1,6 @@
-"""Bodies for POST /chat."""
+"""Chat and temporary conversation contracts."""
 
+from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -66,3 +67,14 @@ class FeedbackRequest(BaseModel):
     trace_id: str = Field(min_length=1, max_length=100, description="The trace_id from the reply's ChatResponse.")
     positive: bool = Field(description="True for 👍, False for 👎.")
     comment: str | None = Field(default=None, max_length=1000)
+
+
+class ThreadSummary(BaseModel):
+    thread_id: str
+    title: str
+    updated_at: datetime
+    turns: int
+
+
+class Thread(ThreadSummary):
+    history: list[ChatResponse]

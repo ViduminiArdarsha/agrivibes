@@ -4,12 +4,13 @@ Almost everything is a theme variable, so light and dark mode both follow from t
 and every stock component picks it up. style.css adds the layout and a few finishing touches.
 """
 
+from base64 import b64encode
 from pathlib import Path
 
 import gradio as gr
 
 THEME = gr.themes.Base(
-    primary_hue=gr.themes.colors.neutral,
+    primary_hue=gr.themes.colors.green,
     secondary_hue=gr.themes.colors.neutral,
     neutral_hue=gr.themes.colors.neutral,  # shadcn's "neutral" base colour: pure grey, no tint
     radius_size=gr.themes.Size(xxs="2px", xs="4px", sm="6px", md="8px", lg="10px", xl="12px", xxl="16px"),
@@ -58,28 +59,28 @@ THEME = gr.themes.Base(
     # The conversation list (a gr.Radio): plain rows, the selected one filled.
     checkbox_label_background_fill="transparent",
     checkbox_label_background_fill_dark="transparent",
-    checkbox_label_background_fill_hover="#f0f0f0",
-    checkbox_label_background_fill_hover_dark="#262626",
-    checkbox_label_background_fill_selected="#ebebeb",
-    checkbox_label_background_fill_selected_dark="#262626",
+    checkbox_label_background_fill_hover="#F1F8F2",
+    checkbox_label_background_fill_hover_dark="#203D2A",
+    checkbox_label_background_fill_selected="#E8F5E9",
+    checkbox_label_background_fill_selected_dark="#1B3825",
     checkbox_label_border_width="0px",
     checkbox_label_border_width_dark="0px",
     checkbox_label_shadow="none",
     checkbox_label_text_size="0.8125rem",
-    # Buttons: solid black primary, outline secondary, quiet red for delete.
+    # Buttons: green primary, outline secondary, quiet red for delete.
     button_border_width="1px",
     button_small_radius="*radius_md",
     button_large_radius="*radius_md",
     button_small_text_weight="500",
     button_large_text_weight="500",
-    button_primary_background_fill="#0a0a0a",
-    button_primary_background_fill_hover="#262626",
-    button_primary_background_fill_dark="#fafafa",
-    button_primary_background_fill_hover_dark="#e5e5e5",
-    button_primary_text_color="#fafafa",
-    button_primary_text_color_dark="#0a0a0a",
-    button_primary_border_color="#0a0a0a",
-    button_primary_border_color_dark="#fafafa",
+    button_primary_background_fill="#2E7D32",
+    button_primary_background_fill_hover="#256B2A",
+    button_primary_background_fill_dark="#43A047",
+    button_primary_background_fill_hover_dark="#66BB6A",
+    button_primary_text_color="#FFFFFF",
+    button_primary_text_color_dark="#081C0B",
+    button_primary_border_color="#2E7D32",
+    button_primary_border_color_dark="#43A047",
     button_secondary_background_fill="#ffffff",
     button_secondary_background_fill_hover="#f5f5f5",
     button_secondary_background_fill_dark="#0a0a0a",
@@ -102,5 +103,8 @@ THEME = gr.themes.Base(
 # The CSS sits beside this file as a real stylesheet. Gradio 6 takes both in launch().
 STYLE = Path(__file__).with_name("style.css")
 AVATAR = Path(__file__).with_name("agrivibe.svg")  # AgriVibe's picture next to its replies
+
+LEAF = b64encode(Path(__file__).with_name("Leaf.png").read_bytes()).decode("ascii")
+BRAND = f'<h1><img src="data:image/png;base64,{LEAF}" width="38" height="38" alt="">AgriVibes</h1>'
 
 LAUNCH = {"theme": THEME, "css_paths": [STYLE]}
