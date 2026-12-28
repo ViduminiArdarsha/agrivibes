@@ -66,3 +66,6 @@ cd frontend && uv run pytest
 cd fieldsat && uv run pytest
 cd market-mcp && uv run pytest
 ```
+## Project Resources
+
+- [Demo Video](https://drive.google.com/file/d/1d1L0dDp40ArveGBuABofO7JRtOUzSwH-/view?usp=drive_link)
